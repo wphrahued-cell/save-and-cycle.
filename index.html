@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Save & Cycle - Ubon Final Update</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --primary: #58D68D; --secondary: #FF85A2; --warning: #F7DC6F; 
+            --info: #5DADE2; --neon-purple: #A259FF; --white: #FFFFFF; --bg: #F4F7F6;
+        }
+        * { box-sizing: border-box; font-family: 'Mitr', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; background: #222; display: flex; justify-content: center; color: #2C3E50; }
+        
+        .app-shell { 
+            width: 100%; min-height: 100vh; background: var(--bg); 
+            display: flex; flex-direction: column; position: relative; overflow: hidden;
+            box-shadow: 0 0 40px rgba(0,0,0,0.5);
+          @media (min-width: 600px) {
+    .menu-grid {
+        grid-template-columns: repeat(4, 1fr) !important; 
+    }
+    header, .page, nav {
+        padding-left: 10%; 
+        padding-right: 10%;
+    }
+    /* แถม: บีบเนื้อหาหน้า Login ไม่ให้บานเต็มจอเกินไปบนคอม */
+    .auth-card {
+        max-width: 400px;
+        margin: 20px auto;
+    }
+}
+        }
+
+        /* --- Login Screen --- */
+        #auth-screen {
+            position: fixed; inset: 0; background: var(--primary); z-index: 2000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; color: white;
+            padding: 30px; text-align: center; transition: 0.6s ease-in-out;
+        }
+        .auth-card { background: white; color: #2C3E50; padding: 25px; border-radius: 25px; width: 100%; margin-top: 20px; }
+        .auth-btn { width: 100%; padding: 15px; border-radius: 15px; border: none; margin-bottom: 10px; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 500; }
+        .btn-scan-login { background: var(--primary); color: white; }
+        .btn-id-login { background: #eee; color: #2C3E50; }
+
+        /* --- จุดที่แก้ไข: กรอบสีเหลืองแบบข้อความไม่ทับดาว --- */
+        .marquee-box { 
+            background: var(--warning); padding: 10px; border-radius: 15px; margin: 15px; 
+            display: flex; align-items: center; border: 2px solid #edc939;
+            overflow: hidden; position: relative; height: 50px;
+        }
+
+        .star-container {
+            background: var(--warning); z-index: 10; padding-right: 10px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .spinning-star {
+            font-size: 1.4rem; color: #2C3E50;
+            animation: starRotate 3s linear infinite;
+        }
+
+        @keyframes starRotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .marquee-viewport {
+            flex: 1; overflow: hidden; white-space: nowrap; position: relative;
+        }
+
+        .marquee-content {
+            display: inline-block; padding-left: 100%;
+            animation: marquee-slide 12s linear infinite;
+            font-size: 0.9rem; color: #2C3E50;
+        }
+
+        @keyframes marquee-slide {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-180%); }
+        }
+
+        /* ตัวหนาตามสั่ง ห้ามขีดเส้นใต้ */
+        .bold-txt { font-weight: 700; text-decoration: none !important; }
+
+        /* --- Layout & Grid --- */
+        header { padding: 20px; background: white; display: flex; justify-content: space-between; align-items: center; }
+        .id-badge { font-size: 0.75rem; background: #333; color: white; padding: 3px 10px; border-radius: 8px; }
+        .page { display: none; padding: 15px; flex: 1; overflow-y: auto; padding-bottom: 90px; }
+        .active { display: block; }
+
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px; }
+        .menu-item { padding: 35px 15px; border-radius: 25px; text-align: center; color: white; cursor: pointer; border: none; transition: 0.2s; }
+        .c-pink { background: var(--secondary); box-shadow: 0 6px 0 #e87691; }
+        .c-blue { background: var(--info); box-shadow: 0 6px 0 #4ea1d1; }
+        .c-purple { background: #9B59B6; box-shadow: 0 6px 0 #884ea0; }
+        .c-neon { background: var(--neon-purple); box-shadow: 0 6px 0 #8a3ffc; }
+
+        /* --- ระบบสแกน --- */
+        #scanner-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+            z-index: 3000; flex-direction: column; align-items: center; justify-content: center; color: white;
+        }
+        .scan-frame {
+            width: 250px; height: 250px; border: 4px solid var(--primary); border-radius: 40px;
+            position: relative; overflow: hidden; margin-bottom: 20px;
+        }
+        .scan-line {
+            width: 100%; height: 4px; background: var(--primary);
+            position: absolute; top: 0; animation: scan-move 2s infinite;
+            box-shadow: 0 0 15px var(--primary);
+        }
+        @keyframes scan-move { 0%, 100% { top: 0; } 50% { top: 100%; } }
+
+        /* --- ของรางวัล & แผนที่ --- */
+        .points-banner { background: var(--secondary); color: white; padding: 25px; border-radius: 25px; text-align: center; margin-bottom: 20px; font-size: 1.2rem; font-weight: 600; }
+        .gift-item { background: white; padding: 20px; border-radius: 25px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .border-pink { border-left: 10px solid var(--secondary); }
+        .border-yellow { border-left: 10px solid var(--warning); }
+        .btn-redeem { background: var(--secondary); color: white; border: none; padding: 10px 20px; border-radius: 15px; }
+
+        #map-container { height: 350px; width: 100%; border-radius: 25px; border: 5px solid white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .loc-card { background: white; padding: 15px; border-radius: 20px; display: flex; justify-content: space-between; margin-top: 10px; border-left: 6px solid var(--info); }
+
+        nav { background: white; border-top: 1px solid #eee; display: flex; position: absolute; bottom: 0; width: 100%; padding: 10px 0; z-index: 100; }
+        nav div { flex: 1; text-align: center; color: #bbb; cursor: pointer; font-size: 0.8rem; }
+        nav div.active-nav { color: var(--primary); font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <div id="auth-screen">
+        <i class="fas fa-recycle fa-6x"></i>
+        <h1 style="margin-top:20px; font-weight: 600;">Save & Cycle</h1>
+        <p>ยินดีต้อนรับชาวอุบลฯ!</p>
+        <div class="auth-card">
+            <button class="auth-btn btn-scan-login" onclick="login()">
+                <i class="fas fa-qrcode"></i> สแกนหน้าตู้ (Login)
+            </button>
+            <button class="auth-btn btn-id-login" onclick="login()">
+                <i class="fas fa-user"></i> เข้าสู่ระบบด้วยรหัสสมาชิก
+           </button>
+  <small style="color: #888;">ยังไม่มีบัญชี? <u onclick="login(); showPage('home');" style="cursor:pointer;">ลงทะเบียนที่นี่</u></small>
+          </div>
+      </div>
+<header>
+        <div style="font-size: 1.4rem; font-weight: 600; color: var(--primary);">Save & Cycle</div>
+        <div id="random-id" class="id-badge">ID: UBON-XXXX</div>
+    </header>
+  
+    <div id="home" class="page active">
+       <div class="marquee-box">
+            <div class="star-container">
+                <i class="fas fa-star spinning-star"></i>
+            </div>
+            <div class="marquee-viewport">
+                <div class="marquee-content">
+                    <span class="bold-txt">Hot Update</span> : ตู้รับซื้อขยะ <span class="bold-txt">ทุ่งศรีเมือง</span> วันนี้เเต้ม <span class="bold-txt">X2!!</span> รีบไปทิ้งขยะกันเล๊ยยย
+                </div>
+    <div id="scanner-overlay">
+        <div class="scan-frame"><div class="scan-line"></div></div>
+        <h2 id="scan-status">กำลังวิเคราะห์ขยะ...</h2>
+        <p id="scan-result" style="text-align:center; padding: 0 20px; color: var(--primary); font-size: 1.2rem;"></p>
+        <button onclick="closeScanner()" id="close-scan-btn" style="display:none; background:none; border: 1px solid white; color:white; padding: 10px 30px; border-radius: 20px; margin-top: 20px;">กลับหน้าหลัก</button>
+    </div>
+            </div>
+        </div>
+
+        <div style="background: white; padding: 25px; border-radius: 25px; text-align: center; margin-bottom: 20px; border: 2px solid #eee;">
+            <small style="color: #999;">แต้มสะสมปัจจุบัน</small>
+            <div style="font-size: 3.5rem; color: var(--primary); font-weight: 600;" id="pts-display">1,420</div>
+        </div>
+
+        <div class="menu-grid">
+            <div class="menu-item c-pink" onclick="startScanning()">
+                <i class="fas fa-expand-arrows-alt fa-2x"></i><br><br>ทิ้งขยะสะสมแต้ม
+            </div>
+            <div class="menu-item c-blue" onclick="showPage('map')">
+                <i class="fas fa-map-marked-alt fa-2x"></i><br><br>ค้นหาตู้รอบตัว
+            </div>
+            <div class="menu-item c-purple" onclick="showPage('rewards')">
+                <i class="fas fa-gift fa-2x"></i><br><br>แลกของรางวัล
+            </div>
+            <div class="menu-item c-neon" onclick="alert('อันดับของคุณ: #12 ของอุบลฯ')">
+                <i class="fas fa-trophy fa-2x"></i><br><br>จัดอันดับสายเขียว
+            </div>
+        </div>
+    </div>
+
+    <div id="map" class="page">
+        <h3 style="margin-top:0">พิกัดตู้รับซื้อขยะ</h3>
+        <div id="map-container"></div>
+        <div id="location-list"></div>
+    </div>
+  
+
+    <div id="rewards" class="page">
+        <h3 style="margin-top:0">แลกแต้มแลกความคุ้ม</h3>
+        <div class="points-banner">แต้มของคุณ: <span id="pts-reward">1,420</span> แต้ม</div>
+        <div class="gift-item border-pink">
+            <div><b>Cafe Amazon -15.-</b><br><small>ใช้ 300 แต้ม</small></div>
+            <button class="btn-redeem" onclick="redeem(300)">แลกเลย</button>
+        </div>
+      <div class="gift-item border-pink">
+            <div><b>ส่วนลดน้ำมัน 20.-</b><br><small>ใช้ 400 แต้ม</small></div>
+            <button class="btn-redeem" onclick="redeem(400)">แลกเลย</button>
+        </div>
+        <div class="gift-item border-yellow">
+            <div><b>ก๋วยจั๊บอุบล ฟรี!</b><br><small>ใช้ 1,000 แต้ม</small></div>
+            <button class="btn-redeem" style="background:var(--warning);" onclick="redeem(1000)">แลกเลย</button>
+        </div>
+      <div class="gift-item border-yellow">
+            <div><b>ตั๋วหนัง SF Cinima</b><br><small>ใช้ 1,500 แต้ม (1 ที่นั่ง)</small></div>
+            <button class="btn-redeem" style="background:var(--warning);" onclick="redeem(1500)">แลกเลย</button>
+        </div>
+    </div>
+
+    <nav>
+        <div onclick="showPage('home')" id="nav-home" class="active-nav"><i class="fas fa-home fa-lg"></i><br>Home</div>
+        <div onclick="showPage('map')" id="nav-map"><i class="fas fa-map-pin fa-lg"></i><br>Map</div>
+        <div onclick="showPage('rewards')" id="nav-rewards"><i class="fas fa-gift fa-lg"></i><br>Gift</div>
+    </nav>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let currentPts = 1420;
+    document.getElementById('random-id').innerText = "ID: UBON-" + Math.floor(1000 + Math.random() * 9000);
+
+    function login() {
+        const auth = document.getElementById('auth-screen');
+        auth.style.opacity = '0';
+        setTimeout(() => auth.style.display = 'none', 600);
+    }
+
+    function showPage(id) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('nav div').forEach(d => d.classList.remove('active-nav'));
+        document.getElementById('nav-'+id).classList.add('active-nav');
+        if(id === 'map') initMap();
+    }
+
+    function startScanning() {
+        const overlay = document.getElementById('scanner-overlay');
+        const status = document.getElementById('scan-status');
+        const res = document.getElementById('scan-result');
+        const btn = document.getElementById('close-scan-btn');
+        overlay.style.display = 'flex';
+        status.innerText = "กำลังวิเคราะห์ขยะ...";
+        res.innerText = "";
+        btn.style.display = 'none';
+
+        const trashTypes = [
+            { name: "ขวดพลาสติก PET (600ml)", pts: 15 },
+            { name: "กระป๋องน้ำอัดลม (อลูมิเนียม)", pts: 25 },
+            { name: "ขวดแก้วเครื่องดื่ม", pts: 10 }
+        ];
+
+        setTimeout(() => {
+            const item = trashTypes[Math.floor(Math.random() * trashTypes.length)];
+            status.innerText = "ตรวจพบขยะ!";
+            res.innerHTML = `ชิ้นนี้คือ: <b>${item.name}</b><br>ได้รับแต้มสะสม: <b style="font-size:1.5rem">+${item.pts} แต้ม</b>`;
+            btn.style.display = 'block';
+            currentPts += item.pts;
+            updateUI();
+        }, 2500);
+    }
+
+    function closeScanner() { document.getElementById('scanner-overlay').style.display = 'none'; }
+    function updateUI() {
+        document.getElementById('pts-display').innerText = currentPts.toLocaleString();
+        document.getElementById('pts-reward').innerText = currentPts.toLocaleString();
+    }
+
+    function redeem(cost) {
+        if(currentPts < cost) return alert("แต้มไม่พออ่าา ไปขายขยะเพิ่มนะ!");
+        if(confirm("ยืนยันการแลก?")) {
+            currentPts -= cost;
+            updateUI();
+            alert("แลกสำเร็จ!");
+        }
+    }
+
+    let map;
+    function initMap() {
+        if (map) return;
+        map = L.map('map-container').setView([15.2287, 104.8564], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        const spots = [
+            { name: "ตู้ทุ่งศรีเมือง (x2)", pos: [15.2287, 104.8564], d: "2.8 กม." },
+            { name: "ตู้เซ็นทรัล อุบลฯ", pos: [15.2195, 104.8322], d: "4.2 กม." },
+            { name: "ตู้ ม.อุบลฯ ประตู 1", pos: [15.1190, 104.9030], d: "17 กม." },
+            { name: "ตู้ตลาดวารินฯ", pos: [15.1985, 104.8585], d: "7.1 กม." }
+  
+        ];
+        const list = document.getElementById('location-list');
+        spots.forEach(s => {
+            L.marker(s.pos).addTo(map).bindPopup(s.name);
+            list.innerHTML += `<div class="loc-card"><div><b>${s.name}</b><br><small>ห่าง: ${s.d}</small></div><i class="fas fa-chevron-right" style="color:var(--info); align-self:center;"></i></div>`;
+        });
+    }
+</script>
+</body>
+</html>
